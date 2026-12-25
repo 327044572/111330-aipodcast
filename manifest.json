@@ -1,0 +1,16 @@
+{
+  "id": "com.111330.aipodcast",
+  "name": "本地NotebookLM双人AI播客工坊",
+  "version": "1.0.2",
+  "description": "零 Python / 零 Docker 的本地 NotebookLM 风格双人 AI 播客工坊：拖入文章、网页 URL、PDF、Markdown 或视频字幕，通过 5 大 AI 协议（16+ 国内外模型预设）生成自然双人对话脚本并逐行编辑，结合 Edge-TTS 免费双音色 / OpenAI TTS / 自定义 TTS 与 FFmpeg 自动混音（250-450ms 自然气口停顿、片头片尾 BGM 自动闪避、-16 LUFS 响度标准化），一键输出立体声 MP3/WAV 播客、带说话人标签的精准 .srt/.lrc 字幕与 Markdown Show Notes。",
+  "author": "111330.com",
+  "homepage": "https://111330.com",
+  "icon": "icon.png",
+  "standalone": true,
+  "main": "main.js",
+  "minAppVersion": "2.13.0",
+  "permissions": [
+    "membership:read",
+    "events:subscribe"
+  ]
+}

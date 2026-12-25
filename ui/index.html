@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>本地NotebookLM双人AI播客工坊</title>
+  <link rel="stylesheet" href="../kit/ui/kit.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="kit">
+  <header class="kit-header">
+    <div class="kit-brand">
+      <img src="../icon.png" alt="" class="pod-logo">
+      <div>
+        <h1 data-kit-text="title">本地NotebookLM双人AI播客工坊</h1>
+        <p>多源资料吸收 · 5大AI协议 · 免费双音色TTS · FFmpeg自动闪避母带</p>
+      </div>
+    </div>
+
+    <nav class="kit-tabs" id="main-tabs">
+      <button type="button" class="kit-tab active" data-view="studio">播客工坊</button>
+      <button type="button" class="kit-tab" data-view="settings">模型与语音设置</button>
+      <button type="button" class="kit-tab" data-view="history">项目与历史</button>
+    </nav>
+
+    <div class="kit-header-actions">
+      <span id="license-pill" class="kit-badge">本地模式</span>
+      <span id="active-model-badge" class="kit-badge brand">未选择模型</span>
+      <button type="button" class="kit-btn sm" data-kit="open-dir">打开输出目录</button>
+    </div>
+  </header>
+
+  <main class="kit-main">
+    <!-- ==================== VIEW 1: PODCAST STUDIO ==================== -->
+    <section id="view-studio" class="kit-view active pod-view-wide">
+      <div class="pod-studio-grid">
+        <!-- Left Sidebar: Notebook Sources + Style & Mastering Controls -->
+        <aside class="pod-left-col kit-stack">
+          <!-- Sources Card -->
+          <div class="kit-card">
+            <div class="kit-card-header">
+              <h2>1. 多源资料笔记本</h2>
+              <span id="source-summary" class="kit-sub">0 份素材</span>
+              <span class="kit-spacer"></span>
+              <button type="button" id="btn-clear-sources" class="kit-btn sm ghost danger">清空</button>
+            </div>
+            <div class="kit-card-body kit-stack" style="gap:10px">
+              <div id="dropzone" class="pod-dropzone">
+                <div class="pod-dropzone-title">拖入文档到此处，或点击导入文件</div>
+                <div class="pod-dropzone-sub">支持 .txt · .md · .pdf · .html · .srt · .vtt（零 Python）</div>
+                <div class="kit-row" style="justify-content:center;margin-top:8px">
+                  <button type="button" id="btn-pick-files" class="kit-btn sm primary">导入本地文档</button>
+                  <button type="button" id="btn-paste-text" class="kit-btn sm">粘贴文本/字幕</button>
+                </div>
+              </div>
+
+              <div class="kit-row nowrap">
+                <input id="input-url" class="kit-input" placeholder="粘贴文章网页链接 https://... 一键抓取正文">
+                <button type="button" id="btn-fetch-url" class="kit-btn sm">抓取网页</button>
+              </div>
+
+              <div id="source-list" class="pod-source-list"></div>
+            </div>
+          </div>
+
+          <!-- Style & Host Card -->
+          <div class="kit-card">
+            <div class="kit-card-header">
+              <h2>2. 节目风格与双人设定</h2>
+            </div>
+            <div class="kit-card-body kit-stack" style="gap:12px">
+              <div id="style-chips" class="pod-style-grid"></div>
+
+              <div class="kit-field">
+                <label>目标时长：<strong id="duration-label">6 分钟</strong>（约 1380 字）</label>
+                <input id="input-duration" type="range" min="3" max="20" step="1" value="6" class="pod-range">
+              </div>
+
+              <div class="pod-two-col">
+                <div class="kit-field">
+                  <label>Host A（主理人）</label>
+                  <input id="input-host-a" class="kit-input" value="林溪（主理人）">
+                </div>
+                <div class="kit-field">
+                  <label>Host B（嘉宾）</label>
+                  <input id="input-host-b" class="kit-input" value="周舟（科普嘉宾）">
+                </div>
+              </div>
+
+              <div class="kit-field">
+                <label>附加聚焦提示（可选）</label>
+                <input id="input-focus" class="kit-input" placeholder="例如：重点讲清核心商业逻辑、多举普通人能听懂的例子">
+              </div>
+
+              <div class="kit-row">
+                <button type="button" id="btn-gen-script" class="kit-btn primary kit-grow">AI 生成双人播客脚本</button>
+                <button type="button" id="btn-gen-local" class="kit-btn" title="无需 API Key，基于素材生成本地预览脚本">本地预览</button>
+                <button type="button" id="btn-cancel-task" class="kit-btn danger kit-hidden">取消</button>
+              </div>
+
+              <div id="ai-stream-box" class="pod-stream-box kit-hidden">
+                <div class="kit-row">
+                  <span class="kit-spinner"></span>
+                  <span id="ai-stream-status" class="kit-secondary">正在生成双人脚本…</span>
+                </div>
+                <pre id="ai-stream-preview" class="kit-log" style="max-height:110px;margin:6px 0 0"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Audio Mastering Quick Config -->
+          <div class="kit-card">
+            <div class="kit-card-header">
+              <h2>3. 音色与混音母带</h2>
+              <span class="kit-spacer"></span>
+              <span id="tts-engine-badge" class="kit-badge ok">Edge-TTS 免费</span>
+            </div>
+            <div class="kit-card-body kit-stack" style="gap:10px">
+              <div class="pod-two-col">
+                <div class="kit-field">
+                  <label>输出格式</label>
+                  <select id="select-output-format" class="kit-select">
+                    <option value="mp3">立体声 MP3 (192kbps)</option>
+                    <option value="wav">无损立体声 WAV</option>
+                  </select>
+                </div>
+                <div class="kit-field">
+                  <label>对话停顿气口 (ms)</label>
+                  <input id="input-pause-ms" type="number" class="kit-input" min="150" max="1200" step="20" value="340">
+                </div>
+              </div>
+
+              <div class="pod-two-col">
+                <div class="kit-field">
+                  <label>片头片尾 BGM</label>
+                  <select id="select-bgm-mode" class="kit-select">
+                    <option value="builtin">内置温暖氛围轻音乐</option>
+                    <option value="file">选择本地 BGM 音频</option>
+                    <option value="none">纯人声（无 BGM）</option>
+                  </select>
+                </div>
+                <div class="kit-field">
+                  <label>BGM 音量</label>
+                  <input id="input-bgm-vol" type="range" min="0.05" max="0.5" step="0.01" value="0.22" class="pod-range">
+                </div>
+              </div>
+
+              <div id="bgm-file-row" class="kit-row nowrap kit-hidden">
+                <input id="input-bgm-path" class="kit-input" placeholder="未选择本地 BGM 文件" readonly>
+                <button type="button" id="btn-pick-bgm" class="kit-btn sm">选择</button>
+              </div>
+
+              <div class="kit-row" style="gap:14px">
+                <label class="kit-check"><input type="checkbox" id="chk-ducking" checked><span>BGM 自动闪避</span></label>
+                <label class="kit-check"><input type="checkbox" id="chk-loudnorm" checked><span>-16 LUFS 响度均衡</span></label>
+                <label class="kit-check"><input type="checkbox" id="chk-stereo" checked><span>双麦立体声场</span></label>
+              </div>
+
+              <div id="studio-tools-bar"></div>
+
+              <button type="button" id="btn-render-podcast" class="kit-btn primary lg" style="width:100%">
+                一键合成双人播客 MP3 + 精准字幕
+              </button>
+
+              <div id="render-progress-box" class="kit-stack kit-hidden" style="gap:6px">
+                <div class="kit-progress"><i id="render-progress-fill" style="width:0%"></i></div>
+                <div id="render-progress-text" class="kit-muted" style="font-size:12px">准备合成…</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Workspace: Interactive Line-by-Line Script Editor + Master Output Player -->
+        <section class="pod-right-col kit-stack">
+          <!-- Episode Header & Script Toolbar -->
+          <div class="kit-card">
+            <div class="kit-card-header">
+              <div class="kit-grow">
+                <input id="input-episode-title" class="pod-title-input" placeholder="输入或由 AI 生成播客单集标题…">
+                <div id="script-stats-line" class="kit-muted" style="font-size:12px;margin-top:2px">导入资料后点击左侧「AI 生成双人播客脚本」，或手动添加对话台词</div>
+              </div>
+              <div class="kit-row">
+                <button type="button" id="btn-add-line-a" class="kit-btn sm">+ Host A</button>
+                <button type="button" id="btn-add-line-b" class="kit-btn sm">+ Host B</button>
+                <button type="button" id="btn-export-script" class="kit-btn sm">导出文稿/字幕</button>
+                <button type="button" id="btn-save-project" class="kit-btn sm">保存项目</button>
+              </div>
+            </div>
+
+            <div class="kit-card-body flush">
+              <div id="episode-meta-bar" class="pod-meta-bar kit-hidden">
+                <div id="episode-summary" class="pod-summary-text"></div>
+                <div id="episode-takeaways" class="kit-row" style="margin-top:6px"></div>
+              </div>
+
+              <div id="script-editor" class="pod-script-editor"></div>
+            </div>
+          </div>
+
+          <!-- Mastered Output & Preview Card -->
+          <div id="output-card" class="kit-card kit-hidden">
+            <div class="kit-card-header">
+              <h2>播客成片与多格式导出</h2>
+              <span id="output-meta-badge" class="kit-badge ok">已完成</span>
+              <span class="kit-spacer"></span>
+              <button type="button" id="btn-open-audio" class="kit-btn sm primary">播放/打开音频</button>
+              <button type="button" id="btn-reveal-dir" class="kit-btn sm">定位文件夹</button>
+            </div>
+            <div class="kit-card-body kit-stack" style="gap:12px">
+              <audio id="podcast-player" controls style="width:100%"></audio>
+              <div class="kit-row" id="output-file-links"></div>
+              <div class="kit-tabs" id="preview-tabs">
+                <button type="button" class="kit-tab active" data-preview="srt">说话人 .SRT 字幕</button>
+                <button type="button" class="kit-tab" data-preview="lrc">同步 .LRC 歌词</button>
+                <button type="button" class="kit-tab" data-preview="notes">Markdown Show Notes</button>
+              </div>
+              <pre id="output-text-preview" class="kit-log" style="max-height:220px;margin:0"></pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: AI & TTS SETTINGS ==================== -->
+    <section id="view-settings" class="kit-view kit-stack">
+      <!-- AI 5-Protocol Engine Config -->
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h2>AI 模型协议配置（支持全部 5 大协议 + 16+ 预设）</h2>
+          <span class="kit-spacer"></span>
+          <select id="select-add-preset" class="kit-select" style="width:220px"></select>
+          <button type="button" id="btn-add-profile" class="kit-btn sm primary">添加预设配置</button>
+        </div>
+        <div class="kit-card-body">
+          <div class="pod-settings-split">
+            <div id="profile-list" class="pod-profile-list"></div>
+
+            <div class="kit-stack" style="gap:12px">
+              <div class="kit-form">
+                <div class="kit-field">
+                  <label>配置名称</label>
+                  <input id="prof-name" class="kit-input">
+                </div>
+                <div class="kit-field">
+                  <label>AI 协议类型</label>
+                  <select id="prof-protocol" class="kit-select"></select>
+                </div>
+                <div class="kit-field" style="grid-column:1 / -1">
+                  <label>接口地址 (Base URL)</label>
+                  <input id="prof-baseurl" class="kit-input" placeholder="https://api.deepseek.com/v1">
+                </div>
+                <div class="kit-field" style="grid-column:1 / -1">
+                  <label>API Key（仅保存在本机，不会写日志）</label>
+                  <input id="prof-apikey" type="password" class="kit-input" placeholder="sk-...">
+                </div>
+                <div class="kit-field">
+                  <label>模型名称</label>
+                  <input id="prof-model" class="kit-input" list="discovered-models" placeholder="deepseek-chat">
+                  <datalist id="discovered-models"></datalist>
+                </div>
+                <div class="kit-field">
+                  <label>温度 (Temperature)</label>
+                  <input id="prof-temp" type="number" step="0.05" min="0" max="1.5" class="kit-input" value="0.72">
+                </div>
+              </div>
+
+              <div class="kit-row">
+                <button type="button" id="btn-save-profile" class="kit-btn primary">保存模型配置</button>
+                <button type="button" id="btn-fetch-models" class="kit-btn">拉取模型列表</button>
+                <button type="button" id="btn-test-conn" class="kit-btn">测试连通性</button>
+                <span class="kit-spacer"></span>
+                <button type="button" id="btn-delete-profile" class="kit-btn danger">删除此配置</button>
+              </div>
+              <div id="ai-test-result" class="kit-banner kit-hidden"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dual-Voice TTS Engine Config -->
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h2>双人语音合成 (TTS) 设置</h2>
+          <span class="kit-spacer"></span>
+          <button type="button" id="btn-audition-a" class="kit-btn sm">试听 Host A</button>
+          <button type="button" id="btn-audition-b" class="kit-btn sm">试听 Host B</button>
+        </div>
+        <div class="kit-card-body kit-stack" style="gap:14px">
+          <div class="kit-form">
+            <div class="kit-field">
+              <label>TTS 引擎</label>
+              <select id="tts-engine" class="kit-select">
+                <option value="edge">Edge-TTS（微软神经音色 · 零 Key 免费）</option>
+                <option value="openai">OpenAI 兼容 (/v1/audio/speech)</option>
+                <option value="custom">自定义 HTTP TTS 接口</option>
+              </select>
+            </div>
+            <div class="kit-field">
+              <label>Host A 语速</label>
+              <input id="tts-rate-a" type="number" step="0.05" min="0.6" max="1.8" class="kit-input" value="1.04">
+            </div>
+            <div class="kit-field">
+              <label>Host B 语速</label>
+              <input id="tts-rate-b" type="number" step="0.05" min="0.6" max="1.8" class="kit-input" value="1.02">
+            </div>
+          </div>
+
+          <!-- Edge Voices -->
+          <div id="tts-panel-edge" class="kit-form">
+            <div class="kit-field">
+              <label>Host A 音色（主理人）</label>
+              <select id="tts-edge-a" class="kit-select"></select>
+            </div>
+            <div class="kit-field">
+              <label>Host B 音色（嘉宾）</label>
+              <select id="tts-edge-b" class="kit-select"></select>
+            </div>
+            <div class="kit-field">
+              <label>Host A 音高偏移 (Hz)</label>
+              <input id="tts-pitch-a" type="number" min="-30" max="30" class="kit-input" value="0">
+            </div>
+            <div class="kit-field">
+              <label>Host B 音高偏移 (Hz)</label>
+              <input id="tts-pitch-b" type="number" min="-30" max="30" class="kit-input" value="0">
+            </div>
+          </div>
+
+          <!-- OpenAI TTS -->
+          <div id="tts-panel-openai" class="kit-form kit-hidden">
+            <div class="kit-field">
+              <label>TTS Base URL</label>
+              <input id="tts-openai-url" class="kit-input" placeholder="https://api.openai.com/v1">
+            </div>
+            <div class="kit-field">
+              <label>TTS API Key</label>
+              <input id="tts-openai-key" type="password" class="kit-input" placeholder="sk-...">
+            </div>
+            <div class="kit-field">
+              <label>TTS 模型</label>
+              <input id="tts-openai-model" class="kit-input" value="tts-1">
+            </div>
+            <div class="kit-field">
+              <label>Host A 音色</label>
+              <select id="tts-openai-a" class="kit-select"></select>
+            </div>
+            <div class="kit-field">
+              <label>Host B 音色</label>
+              <select id="tts-openai-b" class="kit-select"></select>
+            </div>
+          </div>
+
+          <!-- Custom TTS -->
+          <div id="tts-panel-custom" class="kit-form kit-hidden">
+            <div class="kit-field" style="grid-column:1 / -1">
+              <label>自定义 TTS Endpoint (POST)</label>
+              <input id="tts-custom-url" class="kit-input" placeholder="http://127.0.0.1:9880/tts">
+            </div>
+            <div class="kit-field">
+              <label>API Key / Bearer Token（可选）</label>
+              <input id="tts-custom-key" type="password" class="kit-input">
+            </div>
+            <div class="kit-field">
+              <label>Host A Voice ID</label>
+              <input id="tts-custom-a" class="kit-input" value="host_a">
+            </div>
+            <div class="kit-field">
+              <label>Host B Voice ID</label>
+              <input id="tts-custom-b" class="kit-input" value="host_b">
+            </div>
+            <div class="kit-field" style="grid-column:1 / -1">
+              <label>自定义 JSON 请求模板（留空使用默认结构，支持 {{text}} {{voice}} {{rate}} {{speaker}}）</label>
+              <textarea id="tts-custom-tpl" class="kit-textarea" rows="2" placeholder='{"text":"{{text}}","voice":"{{voice}}","speed":{{rate}}}'></textarea>
+            </div>
+          </div>
+
+          <div class="kit-row">
+            <button type="button" id="btn-save-tts" class="kit-btn primary">保存语音与输出设置</button>
+            <span class="kit-spacer"></span>
+            <audio id="audition-player" controls class="kit-hidden" style="height:32px"></audio>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output Dir & Components -->
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h2>输出目录与 FFmpeg 组件</h2>
+        </div>
+        <div class="kit-card-body kit-stack" style="gap:12px">
+          <div class="kit-row nowrap">
+            <input id="input-output-dir" class="kit-input" readonly placeholder="默认输出到下载目录/AIPodcastStudio">
+            <button type="button" id="btn-pick-output-dir" class="kit-btn">选择目录</button>
+          </div>
+          <div id="settings-tools-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: PROJECTS & HISTORY ==================== -->
+    <section id="view-history" class="kit-view kit-stack">
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h2>已保存的播客项目</h2>
+          <span class="kit-spacer"></span>
+          <button type="button" id="btn-refresh-projects" class="kit-btn sm">刷新</button>
+        </div>
+        <div class="kit-card-body flush" id="projects-container"></div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h2>导出文件历史</h2>
+        </div>
+        <div class="kit-card-body flush" id="history-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="kit-footer">
+    <span data-kit-text="title">本地NotebookLM双人AI播客工坊</span>
+    <span data-kit-text="version">v1.0.0</span>
+    <span class="kit-spacer"></span>
+    <span>输出目录：<span data-kit-text="download-dir"></span></span>
+  </footer>
+
+  <script src="../kit/ui/kit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
